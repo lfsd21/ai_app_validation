@@ -7,45 +7,38 @@ class BenefitFormsController < ApplicationController
 
   def download
     begin
-      path = params[:name]
-
+      requested_type = params[:type]
+      requested_name = params[:name]
+  
       allowed_types = {
         "PdfBenefit" => PdfBenefit,
         "CsvBenefit" => CsvBenefit
       }
-
-      klass = allowed_types[params[:type]]
-      raise ActionController::BadRequest, "Invalid type" unless klass
-
-      # Define your base directory where files are expected
-      safe_base = Rails.root.join("storage", "benefits").realpath
-
-      # Expand and resolve the requested path relative to safe_base
-      requested_path = safe_base.join(path).cleanpath
-
-      # Check that the resolved path is still inside the safe base directory
-      unless requested_path.to_s.start_with?(safe_base.to_s)
-        raise ActionController::BadRequest, "Invalid file path"
-      end
-
-      # Also ensure the file exists and is a regular file (not symlink or directory)
-      unless File.file?(requested_path)
-        raise ActionController::BadRequest, "File not found or invalid"
-      end
-
-      file = klass.new(requested_path)
-      # Use an explicit filename that cannot be influenced by user input
-      safe_filename = File.basename(requested_path)
   
-      send_file(
-        file.path,
-        disposition: "attachment",
-        filename: safe_filename,
-        type: Mime[:pdf] # optional: or detect based on klass
-      )
-
+      klass = allowed_types[requested_type]
+      raise "Invalid type" unless klass
+  
+      # Define your base directory
+      safe_base = Rails.root.join("storage", "benefits").realpath
+  
+      # Clean the requested filename — only allow basename (no directory parts)
+      sanitized_name = File.basename(requested_name)
+  
+      # Construct the full path safely
+      safe_path = safe_base.join(sanitized_name)
+  
+      # Double-check the file is inside allowed directory
+      unless safe_path.to_s.start_with?(safe_base.to_s)
+        raise "Invalid file path"
+      end
+  
+      # Ensure file exists
+      raise "File not found" unless File.exist?(safe_path)
+  
+      file = klass.new(safe_path.to_s)
+      send_file safe_path.to_s, disposition: "attachment", filename: sanitized_name
     rescue => e
-      Rails.logger.warn("Download blocked or failed: #{e.class}: #{e.message}")
+      Rails.logger.warn("Download blocked or failed: #{e.message}")
       redirect_to user_benefit_forms_path(user_id: current_user.id)
     end
   end
