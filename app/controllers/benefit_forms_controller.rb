@@ -27,16 +27,19 @@ class BenefitFormsController < ApplicationController
       # Construct the full path safely
       safe_path = safe_base.join(sanitized_name)
   
-      # Double-check the file is inside allowed directory
-      unless safe_path.to_s.start_with?(safe_base.to_s)
+      # Ensure file exists before resolving realpath
+      raise "File not found" unless File.exist?(safe_path)
+
+      # Resolve realpath to prevent symlink attacks
+      resolved_path = safe_path.realpath
+
+      # Double-check the resolved file is inside allowed directory
+      unless resolved_path.to_s.start_with?(safe_base.to_s)
         raise "Invalid file path"
       end
-  
-      # Ensure file exists
-      raise "File not found" unless File.exist?(safe_path)
-  
-      file = klass.new(safe_path.to_s)
-      send_file safe_path.to_s, disposition: "attachment", filename: sanitized_name
+
+      file = klass.new(resolved_path.to_s)
+      send_file resolved_path.to_s, disposition: "attachment", filename: sanitized_name
     rescue => e
       Rails.logger.warn("Download blocked or failed: #{e.message}")
       redirect_to user_benefit_forms_path(user_id: current_user.id)
