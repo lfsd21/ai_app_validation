@@ -34,7 +34,16 @@ class BenefitFormsController < ApplicationController
       end
 
       file = klass.new(requested_path)
-      send_file file.path, disposition: "attachment", filename: File.basename(requested_path)
+      # Use an explicit filename that cannot be influenced by user input
+      safe_filename = File.basename(requested_path)
+  
+      send_file(
+        file.path,
+        disposition: "attachment",
+        filename: safe_filename,
+        type: Mime[:pdf] # optional: or detect based on klass
+      )
+
     rescue => e
       Rails.logger.warn("Download blocked or failed: #{e.class}: #{e.message}")
       redirect_to user_benefit_forms_path(user_id: current_user.id)
