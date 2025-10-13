@@ -43,8 +43,8 @@ class BenefitFormsController < ApplicationController
       end
 
       # Use the fully validated path
-      file = klass.new(validated_path.to_s)
-      send_file validated_path.to_s, disposition: "attachment", filename: sanitized_name
+      #file = klass.new(validated_path.to_s)
+      #send_file validated_path.to_s, disposition: "attachment", filename: sanitized_name
     rescue => e
       Rails.logger.warn("Download blocked or failed: #{e.message}")
       redirect_to user_benefit_forms_path(user_id: current_user.id)
